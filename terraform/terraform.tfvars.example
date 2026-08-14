@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars and fill in before `terraform apply`.
+# terraform.tfvars is gitignored — never commit real values.
+
+alert_email = "jide.oloko@purplephoenixuk.com"
+
+# Verify the current EU cross-region inference profile ID in the Bedrock
+# console (Cross-region inference) before deploying — see variables.tf.
+bedrock_model_id = "eu.anthropic.claude-haiku-4-5-20251001-v1:0"

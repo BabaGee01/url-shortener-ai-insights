@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Short links, with a weekly report that writes itself</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #181b22;
+    --line: #262b35;
+    --text: #e8eaed;
+    --muted: #9aa3b2;
+    --accent: #5b8def;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg); color: var(--text);
+    font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 24px;
+  }
+  .card {
+    width: 100%; max-width: 520px;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 32px;
+  }
+  h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.01em; }
+  p.sub { margin: 0 0 24px; color: var(--muted); font-size: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  input {
+    width: 100%; padding: 12px 14px; font-size: 15px;
+    background: #10131a; color: var(--text);
+    border: 1px solid var(--line); border-radius: 8px;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+  button {
+    width: 100%; margin-top: 12px; padding: 12px;
+    font-size: 15px; font-weight: 600;
+    background: var(--accent); color: #fff;
+    border: 0; border-radius: 8px; cursor: pointer;
+  }
+  button:disabled { opacity: 0.55; cursor: default; }
+  .result {
+    margin-top: 20px; padding: 16px;
+    background: #10131a; border: 1px solid var(--line); border-radius: 8px;
+    display: none;
+  }
+  .result.show { display: block; }
+  .result a { color: var(--accent); word-break: break-all; text-decoration: none; font-size: 15px; }
+  .result .label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .copy { margin-top: 10px; padding: 7px 12px; width: auto; font-size: 13px; background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  .error { color: #f0846c; font-size: 14px; margin-top: 14px; display: none; }
+  .error.show { display: block; }
+  footer { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>Shorten a link</h1>
+  <p class="sub">Every click is logged. Every Monday, the system emails me a summary it wrote about itself.</p>
+
+  <form id="form">
+    <label for="url">Long URL</label>
+    <input id="url" type="url" placeholder="https://example.com/a/very/long/path" required>
+    <button id="submit" type="submit">Shorten</button>
+  </form>
+
+  <div class="result" id="result">
+    <div class="label">Your short link</div>
+    <a id="short" href="#" target="_blank" rel="noopener"></a>
+    <button class="copy" id="copy" type="button">Copy</button>
+  </div>
+  <div class="error" id="error"></div>
+
+  <footer>
+    API Gateway &middot; Lambda &middot; DynamoDB &middot; Firehose &rarr; S3 &middot; CloudFront &middot; Bedrock
+  </footer>
+</main>
+
+<script>
+  // Set by the deploy step (see .github/workflows/deploy.yml), or paste your
+  // terraform output `api_base_url` here for a manual deploy.
+  const API_BASE_URL = "__API_BASE_URL__";
+
+  const form = document.getElementById("form");
+  const submit = document.getElementById("submit");
+  const result = document.getElementById("result");
+  const shortLink = document.getElementById("short");
+  const errorBox = document.getElementById("error");
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errorBox.classList.remove("show");
+    result.classList.remove("show");
+    submit.disabled = true;
+    submit.textContent = "Shortening...";
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/links`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: document.getElementById("url").value })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Something went wrong.");
+
+      shortLink.href = data.short_url;
+      shortLink.textContent = data.short_url;
+      result.classList.add("show");
+    } catch (err) {
+      errorBox.textContent = err.message;
+      errorBox.classList.add("show");
+    } finally {
+      submit.disabled = false;
+      submit.textContent = "Shorten";
+    }
+  });
+
+  document.getElementById("copy").addEventListener("click", async () => {
+    await navigator.clipboard.writeText(shortLink.textContent);
+    const btn = document.getElementById("copy");
+    btn.textContent = "Copied";
+    setTimeout(() => { btn.textContent = "Copy"; }, 1500);
+  });
+</script>
+</body>
+</html>
